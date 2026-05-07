@@ -1,0 +1,5 @@
+{
+  "retrained": false,
+  "reason": "not enough mismatch samples",
+  "current_mismatch_count": 0
+}

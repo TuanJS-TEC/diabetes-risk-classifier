@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diabetes Prediction</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <main>
+    <h1>Diabetes Prediction (BRFSS 2015)</h1>
+    <p>Nhap 21 dac trung de du doan nhan 0/1/2.</p>
+    <form id="predict-form"></form>
+    <button id="predict-btn">Du doan</button>
+
+    <section id="result" class="hidden">
+      <h2>Ket qua</h2>
+      <pre id="result-text"></pre>
+      <h3>Phan hoi nhan thuc te</h3>
+      <label><input type="radio" name="actual" value="0" checked /> 0 - Khong/Thai ky</label>
+      <label><input type="radio" name="actual" value="1" /> 1 - Tien tieu duong</label>
+      <label><input type="radio" name="actual" value="2" /> 2 - Tieu duong</label>
+      <button id="feedback-btn">Xac nhan phan hoi</button>
+      <pre id="feedback-text"></pre>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

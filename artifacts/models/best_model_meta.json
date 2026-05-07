@@ -1,0 +1,4 @@
+{
+  "model_name": "naive_bayes",
+  "best_test_f1_macro": 0.4011704978084634
+}
