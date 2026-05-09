@@ -1,29 +1,202 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Diabetes Prediction</title>
+  <title>DiabetesCheck — Hệ thống Sàng lọc Nguy cơ Tiểu đường</title>
+  <meta name="description" content="Công cụ sàng lọc nguy cơ tiểu đường dựa trên mô hình học máy từ bộ dữ liệu BRFSS 2015. Nhập thông tin sức khoẻ để nhận đánh giá nguy cơ.">
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <main>
-    <h1>Diabetes Prediction (BRFSS 2015)</h1>
-    <p>Nhap 21 dac trung de du doan nhan 0/1/2.</p>
-    <form id="predict-form"></form>
-    <button id="predict-btn">Du doan</button>
+<div class="app-wrapper">
 
-    <section id="result" class="hidden">
-      <h2>Ket qua</h2>
-      <pre id="result-text"></pre>
-      <h3>Phan hoi nhan thuc te</h3>
-      <label><input type="radio" name="actual" value="0" checked /> 0 - Khong/Thai ky</label>
-      <label><input type="radio" name="actual" value="1" /> 1 - Tien tieu duong</label>
-      <label><input type="radio" name="actual" value="2" /> 2 - Tieu duong</label>
-      <button id="feedback-btn">Xac nhan phan hoi</button>
-      <pre id="feedback-text"></pre>
-    </section>
-  </main>
-  <script src="/static/app.js"></script>
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-content">
+      <div class="header-badge">
+        <span class="dot"></span>
+        Hệ thống AI Y tế
+      </div>
+      <h1><img src="/static/icons/heart-rate-svgrepo-com.svg" alt="" class="header-logo-icon" aria-hidden="true"> DiabetesCheck</h1>
+      <p>Nhập thông tin sức khoẻ của bạn để hệ thống đánh giá nguy cơ mắc tiểu đường. Kết quả chỉ mang tính tham khảo, không thay thế chẩn đoán lâm sàng.</p>
+    </div>
+    <div class="header-icon" aria-hidden="true"><img src="/static/icons/heart-rate-svgrepo-com.svg" alt=""></div>
+  </header>
+
+  <!-- Disclaimer -->
+  <div class="disclaimer" role="note">
+    <span class="disclaimer-icon"><img src="/static/icons/alert-svgrepo-com.svg" alt="Cảnh báo"></span>
+    <span>Đây là công cụ <strong>hỗ trợ sàng lọc</strong>, không phải chẩn đoán y khoa. Vui lòng tham khảo ý kiến bác sĩ để có kết luận chính xác.</span>
+  </div>
+
+  <!-- Step Navigation -->
+  <nav class="step-progress" role="tablist" aria-label="Các nhóm thông tin">
+    <button class="step-btn active" role="tab" aria-selected="true" aria-controls="tab-personal" data-tab="personal" id="btn-personal">
+      <span class="step-icon"><img src="/static/icons/person-wearing-a-mask-svgrepo-com.svg" alt="Cá nhân"></span>
+      <span class="step-label">Cá nhân</span>
+    </button>
+    <button class="step-btn" role="tab" aria-selected="false" aria-controls="tab-cardio" data-tab="cardio" id="btn-cardio">
+      <span class="step-icon"><img src="/static/icons/heart-angle-svgrepo-com.svg" alt="Tim mạch"></span>
+      <span class="step-label">Tim mạch</span>
+    </button>
+    <button class="step-btn" role="tab" aria-selected="false" aria-controls="tab-lifestyle" data-tab="lifestyle" id="btn-lifestyle">
+      <span class="step-icon"><img src="/static/icons/leaf-svgrepo-com.svg" alt="Lối sống"></span>
+      <span class="step-label">Lối sống</span>
+    </button>
+    <button class="step-btn" role="tab" aria-selected="false" aria-controls="tab-health" data-tab="health" id="btn-health">
+      <span class="step-icon"><img src="/static/icons/hospital-svgrepo-com.svg" alt="Sức khoẻ"></span>
+      <span class="step-label">Sức khoẻ</span>
+    </button>
+  </nav>
+
+  <!-- Form Tabs -->
+  <form id="predict-form" novalidate>
+
+    <!-- Tab 1: Cá nhân -->
+    <div class="tab-panel active" id="tab-personal" role="tabpanel" aria-labelledby="btn-personal">
+      <div class="form-card">
+        <div class="form-card-header">
+          <div class="card-icon blue"><img src="/static/icons/person-wearing-a-mask-svgrepo-com.svg" alt=""></div>
+          <div>
+            <h2>Thông tin cá nhân</h2>
+            <p>Thông tin nhân khẩu và chỉ số cơ thể cơ bản</p>
+          </div>
+        </div>
+        <div class="form-grid" id="grid-personal"></div>
+      </div>
+      <div class="nav-row">
+        <div></div>
+        <button type="button" class="btn btn-primary" data-next="cardio">
+          Tiếp theo <span>→</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Tab 2: Tim mạch -->
+    <div class="tab-panel" id="tab-cardio" role="tabpanel" aria-labelledby="btn-cardio">
+      <div class="form-card">
+        <div class="form-card-header">
+          <div class="card-icon red"><img src="/static/icons/heart-angle-svgrepo-com.svg" alt=""></div>
+          <div>
+            <h2>Tim mạch &amp; Huyết áp</h2>
+            <p>Tiền sử bệnh tim mạch và các chỉ số liên quan</p>
+          </div>
+        </div>
+        <div class="form-grid" id="grid-cardio"></div>
+      </div>
+      <div class="nav-row">
+        <button type="button" class="btn btn-outline" data-prev="personal">← Quay lại</button>
+        <button type="button" class="btn btn-primary" data-next="lifestyle">Tiếp theo →</button>
+      </div>
+    </div>
+
+    <!-- Tab 3: Lối sống -->
+    <div class="tab-panel" id="tab-lifestyle" role="tabpanel" aria-labelledby="btn-lifestyle">
+      <div class="form-card">
+        <div class="form-card-header">
+          <div class="card-icon green"><img src="/static/icons/leaf-svgrepo-com.svg" alt=""></div>
+          <div>
+            <h2>Lối sống</h2>
+            <p>Thói quen sinh hoạt và dinh dưỡng hàng ngày</p>
+          </div>
+        </div>
+        <div class="form-grid" id="grid-lifestyle"></div>
+      </div>
+      <div class="nav-row">
+        <button type="button" class="btn btn-outline" data-prev="cardio">← Quay lại</button>
+        <button type="button" class="btn btn-primary" data-next="health">Tiếp theo →</button>
+      </div>
+    </div>
+
+    <!-- Tab 4: Sức khoẻ chung -->
+    <div class="tab-panel" id="tab-health" role="tabpanel" aria-labelledby="btn-health">
+      <div class="form-card">
+        <div class="form-card-header">
+          <div class="card-icon purple"><img src="/static/icons/hospital-svgrepo-com.svg" alt=""></div>
+          <div>
+            <h2>Sức khoẻ chung</h2>
+            <p>Đánh giá tình trạng sức khoẻ thể chất và tinh thần</p>
+          </div>
+        </div>
+        <div class="form-grid" id="grid-health"></div>
+      </div>
+      <div class="nav-row">
+        <button type="button" class="btn btn-outline" data-prev="lifestyle">← Quay lại</button>
+        <button type="button" class="btn btn-primary" id="predict-btn">
+          <span id="btn-label"><img src="/static/icons/medicine-bag-svgrepo-com.svg" alt="" class="btn-icon"> Đánh giá nguy cơ</span>
+          <span class="spinner hidden" id="btn-spinner"></span>
+        </button>
+      </div>
+    </div>
+
+  </form>
+
+  <!-- Result Section -->
+  <section id="result-section" class="hidden" aria-live="polite">
+
+    <div class="result-card" id="result-card">
+      <div class="result-header" id="result-header">
+        <div class="result-icon-wrap" id="result-icon"><img src="/static/icons/ok-hand-svgrepo-com.svg" alt="" id="result-icon-img"></div>
+        <div class="result-title">
+          <h2 id="result-label-text">—</h2>
+          <p id="result-sub">Đang tính toán...</p>
+        </div>
+      </div>
+      <div class="result-body">
+        <h3>Phân bố xác suất</h3>
+        <div class="prob-list">
+          <div class="prob-item">
+            <div class="prob-meta">
+              <span class="prob-label"><img src="/static/icons/ok-hand-svgrepo-com.svg" alt="" class="prob-icon"> Không mắc / Thai kỳ</span>
+              <span class="prob-pct healthy" id="pct-0">—</span>
+            </div>
+            <div class="prob-bar-track"><div class="prob-bar-fill healthy" id="bar-0"></div></div>
+          </div>
+          <div class="prob-item">
+            <div class="prob-meta">
+              <span class="prob-label"><img src="/static/icons/alert-svgrepo-com.svg" alt="" class="prob-icon"> Tiền tiểu đường</span>
+              <span class="prob-pct prediabetes" id="pct-1">—</span>
+            </div>
+            <div class="prob-bar-track"><div class="prob-bar-fill prediabetes" id="bar-1"></div></div>
+          </div>
+          <div class="prob-item">
+            <div class="prob-meta">
+              <span class="prob-label"><img src="/static/icons/not-ok-svgrepo-com.svg" alt="" class="prob-icon"> Tiểu đường</span>
+              <span class="prob-pct diabetes" id="pct-2">—</span>
+            </div>
+            <div class="prob-bar-track"><div class="prob-bar-fill diabetes" id="bar-2"></div></div>
+          </div>
+        </div>
+        <div class="pred-id-chip" id="pred-id-chip">ID dự đoán: <span id="pred-id-val">—</span></div>
+      </div>
+    </div>
+
+    <!-- Feedback -->
+    <div class="feedback-card">
+      <h3><img src="/static/icons/rate-rating-survey-5-svgrepo-com.svg" alt="" class="feedback-heading-icon"> Xác nhận kết quả thực tế</h3>
+      <p>Nếu bạn là bác sĩ hoặc đã có kết quả xét nghiệm, hãy chọn chẩn đoán thực tế để cải thiện mô hình:</p>
+      <div class="radio-group" id="feedback-radio-group">
+        <label class="radio-option">
+          <input type="radio" name="actual_label" value="0" id="fb-0" />
+          <span class="radio-label"><img src="/static/icons/ok-hand-svgrepo-com.svg" alt="" class="radio-icon"> Không / Thai kỳ</span>
+        </label>
+        <label class="radio-option">
+          <input type="radio" name="actual_label" value="1" id="fb-1" />
+          <span class="radio-label"><img src="/static/icons/alert-svgrepo-com.svg" alt="" class="radio-icon"> Tiền tiểu đường</span>
+        </label>
+        <label class="radio-option">
+          <input type="radio" name="actual_label" value="2" id="fb-2" />
+          <span class="radio-label"><img src="/static/icons/not-ok-svgrepo-com.svg" alt="" class="radio-icon"> Tiểu đường</span>
+        </label>
+      </div>
+      <button type="button" class="btn btn-primary" id="feedback-btn"><img src="/static/icons/rate-rating-survey-5-svgrepo-com.svg" alt="" class="btn-icon"> Gửi phản hồi</button>
+      <button type="button" class="btn btn-ghost" id="reset-btn" style="margin-left:8px"><img src="/static/icons/heart-rate-svgrepo-com.svg" alt="" class="btn-icon"> Dự đoán mới</button>
+      <div class="feedback-msg" id="feedback-msg"></div>
+    </div>
+
+  </section>
+</div>
+
+<script src="/static/app.js"></script>
 </body>
 </html>
