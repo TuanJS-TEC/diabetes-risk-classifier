@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import joblib
 import numpy as np
@@ -11,15 +10,21 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from src.config import MODEL_DIR, RUNTIME_DIR
-from src.feedback_store import init_db, insert_feedback, insert_prediction, mismatch_count
+from src.config import FEEDBACK_EXPORT_DIR, MODEL_DIR, RUNTIME_DIR
+from src.feedback_store import (
+    append_retraining_record,
+    feedback_count,
+    init_db,
+    insert_feedback,
+    insert_prediction,
+)
 from src.schemas import FeedbackPayload, PredictPayload
 
 
 MODEL_PATH = MODEL_DIR / "best_model.joblib"
 MODEL_META_PATH = MODEL_DIR / "best_model_meta.json"
 DB_PATH = RUNTIME_DIR / "feedback.sqlite3"
-RETRAIN_THRESHOLD = 500
+RETRAIN_THRESHOLD = 20000
 
 app = FastAPI(title="Diabetes Prediction System")
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -39,12 +44,14 @@ def load_model():
 @app.on_event("startup")
 def startup_event() -> None:
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    FEEDBACK_EXPORT_DIR.mkdir(parents=True, exist_ok=True)
     init_db(DB_PATH)
 
 
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+    # Starlette >= 0.37 expects request as the first argument.
+    return templates.TemplateResponse(request=request, name="index.html")
 
 
 @app.post("/predict")
@@ -84,20 +91,36 @@ def feedback(payload: FeedbackPayload):
 
     conn = connect(DB_PATH)
     cur = conn.cursor()
-    cur.execute("SELECT predicted_label FROM predictions WHERE id = ?", (payload.prediction_id,))
+    cur.execute(
+        "SELECT predicted_label, payload_json, model_version FROM predictions WHERE id = ?",
+        (payload.prediction_id,),
+    )
     result = cur.fetchone()
     conn.close()
     if result is None:
         raise HTTPException(status_code=404, detail="prediction_id not found")
     predicted = int(result[0])
+    payload_json = str(result[1])
+    model_version = str(result[2])
     mismatch = predicted != payload.actual_label
     insert_feedback(DB_PATH, payload.prediction_id, payload.actual_label, mismatch)
-    total_mismatch = mismatch_count(DB_PATH)
+    payload_rows = json.loads(payload_json)
+    feature_payload = payload_rows[0] if payload_rows else {}
+    append_retraining_record(
+        FEEDBACK_EXPORT_DIR,
+        prediction_id=payload.prediction_id,
+        features=feature_payload,
+        actual_label=payload.actual_label,
+        predicted_label=predicted,
+        model_version=model_version,
+    )
+    total_feedback = feedback_count(DB_PATH)
     return {
         "saved": True,
         "is_mismatch": mismatch,
-        "mismatch_count": total_mismatch,
-        "retrain_ready": total_mismatch >= RETRAIN_THRESHOLD,
+        "feedback_record_count": total_feedback,
+        "retrain_ready": total_feedback >= RETRAIN_THRESHOLD,
+        "retrain_threshold": RETRAIN_THRESHOLD,
     }
 
 

@@ -15,13 +15,22 @@ from sklearn.metrics import (
     f1_score,
 )
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.naive_bayes import GaussianNB
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
 
-from src.config import CV_SPLITS, RANDOM_STATE, TARGET_COLUMN, TEST_SIZE, VALIDATION_SIZE
+from src.config import (
+    CV_SPLITS,
+    DROPPED_FEATURES,
+    GRID_N_JOBS,
+    RANDOM_STATE,
+    TARGET_COLUMN,
+    TEST_SIZE,
+    USE_IQR_CAP_OUTLIERS,
+    VALIDATION_SIZE,
+)
 
 
 @dataclass
@@ -39,6 +48,9 @@ def read_and_validate_data(path: str) -> pd.DataFrame:
     df = pd.read_csv(path)
     if TARGET_COLUMN not in df.columns:
         raise ValueError(f"Missing target column: {TARGET_COLUMN}")
+    columns_to_drop = [col for col in DROPPED_FEATURES if col in df.columns]
+    if columns_to_drop:
+        df = df.drop(columns=columns_to_drop)
     return df
 
 
@@ -106,6 +118,15 @@ def iqr_cap_outliers(train: pd.DataFrame, val: pd.DataFrame, test: pd.DataFrame)
     return train.clip(lower=lower, upper=upper, axis=1), val, test
 
 
+def prepare_split_xy(
+    train: pd.DataFrame, val: pd.DataFrame, test: pd.DataFrame
+) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Return (train, val, test); optionally IQR-clip train only (see USE_IQR_CAP_OUTLIERS)."""
+    if USE_IQR_CAP_OUTLIERS:
+        return iqr_cap_outliers(train, val, test)
+    return train, val, test
+
+
 def build_preprocessors(feature_names: List[str]) -> Dict[str, ColumnTransformer]:
     scaler = StandardScaler()
     base = ColumnTransformer(
@@ -113,6 +134,25 @@ def build_preprocessors(feature_names: List[str]) -> Dict[str, ColumnTransformer
         remainder="drop",
     )
     return {"scaler": base}
+
+
+def build_smote_strategy(y: pd.Series) -> dict[int, int]:
+    """
+    Reduce synthetic sampling intensity for heavily imbalanced classes.
+    Class 1 is raised to 20% of majority class and class 2 to 60%.
+    """
+    counts = y.value_counts().sort_index().to_dict()
+    if not counts:
+        return {}
+    majority = max(counts.values())
+    target_ratio_by_class = {1: 0.20, 2: 0.60}
+    strategy: dict[int, int] = {}
+    for cls, ratio in target_ratio_by_class.items():
+        current = int(counts.get(cls, 0))
+        target = int(majority * ratio)
+        if target > current:
+            strategy[int(cls)] = target
+    return strategy
 
 
 def train_models(
@@ -125,7 +165,7 @@ def train_models(
             DecisionTreeClassifier(random_state=RANDOM_STATE, class_weight="balanced"),
             {
                 "model__criterion": ["gini", "entropy"],
-                "model__max_depth": [8, None],
+                "model__max_depth": [5, 8, 10, 12],
                 "model__min_samples_split": [2, 20],
                 "model__min_samples_leaf": [1],
             },
@@ -134,12 +174,13 @@ def train_models(
             GaussianNB(),
             {"model__var_smoothing": [1e-9, 1e-7]},
         ),
-        "svm": (
-            SVC(probability=True, class_weight="balanced", random_state=RANDOM_STATE),
+        "random_forest": (
+            RandomForestClassifier(random_state=RANDOM_STATE, class_weight="balanced", n_jobs=GRID_N_JOBS),
             {
-                "model__kernel": ["linear", "rbf"],
-                "model__C": [0.5],
-                "model__gamma": ["scale"],
+                "model__n_estimators": [200, 400],
+                "model__max_depth": [8, 12, None],
+                "model__min_samples_split": [2, 10],
+                "model__min_samples_leaf": [1, 2],
             },
         ),
     }
@@ -149,17 +190,13 @@ def train_models(
     for name, (estimator, grid) in models.items():
         X_fit = X_train
         y_fit = y_train
-        if name == "svm" and len(X_fit) > 5000:
-            X_fit, _, y_fit, _ = train_test_split(
-                X_fit,
-                y_fit,
-                train_size=5000,
-                stratify=y_fit,
-                random_state=RANDOM_STATE,
-            )
 
-        smote = SMOTE(random_state=RANDOM_STATE)
-        X_balanced, y_balanced = smote.fit_resample(X_fit, y_fit)
+        smote_strategy = build_smote_strategy(y_fit)
+        if smote_strategy:
+            smote = SMOTE(random_state=RANDOM_STATE, sampling_strategy=smote_strategy)
+            X_balanced, y_balanced = smote.fit_resample(X_fit, y_fit)
+        else:
+            X_balanced, y_balanced = X_fit, y_fit
         pipe = Pipeline(
             steps=[
                 ("preprocess", preprocess),
@@ -171,7 +208,7 @@ def train_models(
             param_grid=grid,
             scoring="f1_macro",
             cv=cv,
-            n_jobs=1,
+            n_jobs=GRID_N_JOBS,
             verbose=1,
         )
         print(f"Training model: {name}", flush=True)
@@ -199,8 +236,8 @@ def get_feature_importance(model_name: str, best_estimator: Pipeline, X_test: pd
         importances = learner.feature_importances_
     elif model_name == "naive_bayes":
         importances = np.abs(learner.theta_).mean(axis=0)
-    elif model_name == "svm" and hasattr(learner, "coef_"):
-        importances = np.abs(learner.coef_).mean(axis=0)
+    elif model_name == "random_forest":
+        importances = learner.feature_importances_
     else:
         result = permutation_importance(best_estimator, X_test, y_test, n_repeats=5, random_state=RANDOM_STATE, n_jobs=-1)
         importances = result.importances_mean

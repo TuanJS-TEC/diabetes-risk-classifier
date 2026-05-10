@@ -1,4 +1,5 @@
 import sqlite3
+import json
 from pathlib import Path
 from typing import Any, Dict
 
@@ -77,3 +78,44 @@ def mismatch_count(db_path: Path) -> int:
     result = cur.fetchone()
     conn.close()
     return int(result[0] if result else 0)
+
+
+def feedback_count(db_path: Path) -> int:
+    conn = sqlite3.connect(db_path)
+    cur = conn.cursor()
+    cur.execute("SELECT COUNT(*) FROM feedback")
+    result = cur.fetchone()
+    conn.close()
+    return int(result[0] if result else 0)
+
+
+def append_retraining_record(
+    output_dir: Path,
+    *,
+    prediction_id: int,
+    features: Dict[str, Any],
+    actual_label: int,
+    predicted_label: int,
+    model_version: str,
+) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_file = output_dir / "feedback_records.jsonl"
+    record = {
+        "prediction_id": prediction_id,
+        "features": features,
+        "actual_label": actual_label,
+        "predicted_label": predicted_label,
+        "is_mismatch": int(predicted_label != actual_label),
+        "model_version": model_version,
+    }
+    with output_file.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=True))
+        f.write("\n")
+
+
+def retraining_record_count(output_dir: Path) -> int:
+    output_file = output_dir / "feedback_records.jsonl"
+    if not output_file.exists():
+        return 0
+    with output_file.open("r", encoding="utf-8") as f:
+        return sum(1 for line in f if line.strip())

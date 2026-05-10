@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 data_runtime/*.sqlite3
 artifacts/models/*.joblib
+.gitnexus
