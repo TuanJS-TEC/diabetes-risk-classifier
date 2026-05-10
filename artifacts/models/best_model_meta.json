@@ -1,0 +1,4 @@
+{
+  "model_name": "decision_tree",
+  "best_test_f1_macro": 0.44774631552445054
+}

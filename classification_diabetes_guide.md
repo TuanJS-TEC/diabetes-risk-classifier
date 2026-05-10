@@ -29,7 +29,7 @@ Toàn bộ quy trình gồm **4 bước chính**, được lặp lại theo vòn
 | `1` | Tiền tiểu đường (Prediabetes) |
 | `2` | Tiểu đường (Diabetes) |
 
-> ⚠️ Lưu ý: Tập dữ liệu y tế thường có **mất cân bằng lớp** (class imbalance) — nhóm lớp `0` chiếm đa số. Đây là yếu tố cần xử lý ở bước tiền xử lý.
+> ⚠️ Lưu ý: Tập dữ liệu y tế thường có **mất cân bằng lớp** (class imbalance) — nhóm lớp `0` chiếm đa số. Đây là yếu tố cần xử lý ở bước tiền xử lý. 
 
 ---
 
@@ -46,6 +46,8 @@ Khi tỷ lệ giữa các nhãn chênh lệch lớn, mô hình có xu hướng t
 - **Class weight:** Điều chỉnh trọng số lớp trong hàm mất mát của mô hình.
 
 ### 2.2 Xử Lý Giá Trị Ngoại Lai (Outlier Handling)
+
+> **Pipeline trong repo Datamining:** Không có bước cắt IQR hay loại bỏ ngoại lai tự động trên dữ liệu; huấn luyện dùng ma trận feature ngay sau `split_dataset`.
 
 > **Nguyên tắc quan trọng với dữ liệu y tế:** Giá trị ngoại lai có thể là lỗi nhập liệu, nhưng cũng có thể là tín hiệu bệnh lý quan trọng. Cần phân tích trước khi loại bỏ.
 
@@ -119,7 +121,7 @@ Ba thuật toán dưới đây được ưu tiên vì **dễ giải thích**, ph
 
 ---
 
-#### 🌳 Mô hình 1: Cây Quyết Định (Decision Tree — C4.5 / CART)
+#### Mô hình 1: Cây Quyết Định (Decision Tree — C4.5 / CART)
 
 **Cơ chế hoạt động:**
 Xây dựng cấu trúc cây phân nhánh theo chiều từ trên xuống (top-down). Tại mỗi nút, thuật toán chọn thuộc tính phân chia tối ưu dựa trên một độ đo:
@@ -140,7 +142,7 @@ Xây dựng cấu trúc cây phân nhánh theo chiều từ trên xuống (top-d
 
 ---
 
-#### 📊 Mô hình 2: Phân Loại Bayes Ngây Thơ (Naïve Bayes)
+#### Mô hình 2: Phân Loại Bayes Ngây Thơ (Naïve Bayes)
 
 **Cơ chế hoạt động:**
 Áp dụng Định lý Bayes để tính xác suất một đối tượng thuộc về lớp nào, dựa trên từng đặc trưng độc lập:
@@ -156,7 +158,7 @@ Giả định: Các đặc trưng **hoàn toàn độc lập** với nhau (đây
 
 ---
 
-#### ⚡ Mô hình 3: Support Vector Machine (SVM)
+#### Mô hình 3: Support Vector Machine (SVM)
 
 **Cơ chế hoạt động:**
 Tìm **siêu phẳng (hyperplane)** tối ưu phân tách các lớp với biên (margin) lớn nhất. Với dữ liệu phi tuyến tính, SVM dùng **kernel trick** để biến đổi dữ liệu lên không gian chiều cao hơn, nơi các lớp có thể được phân tách tuyến tính.

@@ -16,6 +16,4 @@ TEST_SIZE = 0.2
 VALIDATION_SIZE = 0.1
 CV_SPLITS = 5
 GRID_N_JOBS = -1
-TRAINING_SAMPLE_CAP = 120000
-# If True, clip train numeric columns to train IQR bounds (val/test unchanged).
-USE_IQR_CAP_OUTLIERS = False
+TRAINING_SAMPLE_CAP: int | None = None
